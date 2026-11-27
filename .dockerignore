@@ -1,0 +1,25 @@
+# Version control and repository-only material
+.git
+.github
+.images
+
+# Secrets and local Python environments
+**/.env
+**/.venv
+**/__pycache__
+**/*.pyc
+
+# Generated at run time or by the installers inside the image
+results/
+submissions/
+tools/
+.ase-studio-env.json
+
+# Build artifacts of the example programs
+**/*.elf
+**/*.dump
+**/*.o
+
+# Tests and local development files, not needed in the images
+ase_studio/tests/
+compose.yaml
