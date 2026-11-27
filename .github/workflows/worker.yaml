@@ -1,0 +1,58 @@
+name: Worker image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/worker/**
+      - ase_studio/**
+      - utils/**
+      - ase_studio_branches.json
+      - setup_default
+      - gem5/**
+      - programs/demo.mk
+      - .dockerignore
+      - .github/workflows/worker.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push cancels the build in progress.
+concurrency:
+  group: worker-image
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/notnandrea/ase-web-worker
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      # The toolchain build needs 25-30 GB at its peak: remove preinstalled SDKs we do not use
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: services/worker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
