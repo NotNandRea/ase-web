@@ -18,7 +18,7 @@ class User(Base):
     __tablename__ = "users"
     
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    student_id: Mapped[str | None] = mapped_column(unique=True)
+    student_id: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
     last_name: Mapped[str]
     
@@ -42,3 +42,4 @@ class Job(Base):
     result_saved: Mapped[bool] = mapped_column(server_default=FetchedValue())
     created_at: Mapped[datetime] = mapped_column(server_default=FetchedValue())
     started_at: Mapped[datetime | None]
+    project_count: Mapped[int]

@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS users (
     id           uuid        PRIMARY KEY,
-    student_id   text        UNIQUE,
+    student_id   text        NOT NULL UNIQUE, -- used in the submission zip file name
     name         text        NOT NULL,
     last_name    text        NOT NULL
 );
@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     result_saved boolean     NOT NULL DEFAULT false,
     created_at   timestamptz NOT NULL DEFAULT now(),
     started_at   timestamptz,
+    project_count integer NOT NULL CHECK (project_count >= 1), -- 1 for a run, selected projects number for a submission
     
     CHECK ((kind = 'run') = (project IS NOT NULL))
 );

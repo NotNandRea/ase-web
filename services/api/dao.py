@@ -18,7 +18,8 @@ url = make_url(os.environ["DATABASE_URL"]).set(drivername="postgresql+psycopg")
 engine = create_engine(url)
 
 CHANNEL = "jobs" # the workers LISTEN on this channel
-STALE_AFTER = int(os.environ.get("WORKER_STALE_AFTER", "70"))
+JOB_TIMEOUT = int(os.environ.get("WORKER_JOB_TIMEOUT", "60")) # seconds per project, must be equal to the worker's one
+STALE_MARGIN = 30 # seconds of margin for the upload and the closing of the job
 
 
 # --- PROJECTS STUFF ---
@@ -73,7 +74,7 @@ def get_active_job(session: Session, owner: uuid.UUID) -> Job | None:
         Job.status.in_(("pending", "running"))).limit(1))
 
 def create_job(session: Session, job_id: uuid.UUID, owner: uuid.UUID, kind: str,
-               request_key: str, project_id: uuid.UUID | None = None) -> Job:
+               request_key: str, project_id: uuid.UUID | None = None, project_count: int = 1) -> Job:
     """Queue a job and wake the workers, max one pending or running job per user"""
     # Lock the user's row so that a second run request of the same user waits here UNTIL COMMIT
     session.execute(select(User).where(User.id == owner).with_for_update())
@@ -84,7 +85,8 @@ def create_job(session: Session, job_id: uuid.UUID, owner: uuid.UUID, kind: str,
     if get_active_job(session, owner) is not None:
         backend.fail("A simulation is already running.", 409)
 
-    job = Job(id=job_id, owner=owner, kind=kind, project=project_id, request_key=request_key)
+    job = Job(id=job_id, owner=owner, kind=kind, project=project_id, request_key=request_key,
+              project_count=project_count)
     session.add(job)
     session.flush()
 
@@ -109,10 +111,13 @@ def claim_result(session: Session, job: Job) -> bool:
     return True
 
 def fail_stale_jobs(session, owner):
-    """Mark as failed the running jobs of the user that started too long ago because their worker is dead"""
+    """Mark as failed the running jobs of the user that started more than
+    project_count * JOB_TIMEOUT + STALE_MARGIN seconds ago, because their worker is dead
+    """
     session.execute(
         update(Job)
         .where(Job.owner == owner, Job.status == "running",
-               Job.started_at < func.now() - timedelta(seconds=STALE_AFTER))
+               Job.started_at < func.now() - Job.project_count * timedelta(seconds=JOB_TIMEOUT)
+               - timedelta(seconds=STALE_MARGIN))
         .values(status="failed")
     )

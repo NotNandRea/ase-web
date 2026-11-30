@@ -1,4 +1,4 @@
-"""Adapter: does what ASE Studio's "Run" button does, without the HTTP server
+"""Adapter: does what ASE Studio's "Run" and "Submit" buttons do, without the HTTP server
 
 It contains no backend logic. It calls the original functions of the original
 backend in the same order the original Handler, copying its code
@@ -9,6 +9,9 @@ backend in the same order the original Handler, copying its code
     1. POST /api/config    -> store the CPU configuration
     2. POST /api/run       -> store the source, build, simulate
     3. GET  /api/pipeline  -> read gem5 output and turn it into JSON
+  submit():
+    1. write the Settings (ZIP name prefix) and every project folder (main.s, Makefile, config), as on the desktop
+    2. POST /api/submit    -> build, simulate and package the projects in a ZIP
 
 Differences from the Handler:
   - no json is sent, now it returns a dictionary with the same content the Handler would send
@@ -17,9 +20,12 @@ Differences from the Handler:
   - /api/pipeline is called after a successful run, because the worker
     executes the whole job at once. Then the frontend asks for it as a second
     request only if the run succeeded.
+  - submit() writes the project folders first, because the projects live on S3 and not in the job folder
   - Errors raised return {"error": message, "status": status}:
     the same body the Handler sends, with the HTTP status code inside it.
 """
+
+import json
 
 from ase_studio import backend
 
@@ -71,6 +77,41 @@ def run(name, text, config, allow_scaffold_edit=False):
         if result["ok"]:
             result["pipeline"] = backend.pipeline_for_display(name)
         return result
+
+    except ValueError as error:
+        # Same as the Handler
+        message, status = error.args[0]
+        return {"error": message, "status": status}
+
+
+def submit(projects, assignment, attachments, expand_loops, name_prefix):
+    """Create the submission ZIP like the Submit button and return a dictionary
+
+    projects      list of {"name", "text", "config"}: the saved projects to include
+    assignment    the "assignment" field of /api/submit
+    attachments   the "attachments" field of /api/submit
+    expand_loops  the "expandLoops" field of /api/submit
+    name_prefix   start of the ZIP name, what the student writes in the Settings on the desktop
+    """
+    try:
+        # The Settings of ASE Studio: the backend reads the ZIP name prefix from this file
+        settings = {"SUBMISSION_NAME_PREFIX": name_prefix}
+        settings_text = json.dumps(settings)
+        backend.ENVIRONMENT_CONFIG.write_text(settings_text)
+
+        # create_submission works on the project folders, but the job folder is empty:
+        # write every project folder first, with the files the project has on S3
+        for project in projects:
+            folder = backend.project_path(project["name"])
+            folder.mkdir()
+            (folder / "main.s").write_text(project["text"])
+            (folder / "Makefile").write_text(backend.MAKEFILE)
+            backend.save_project_config(folder, project["config"])
+
+        # POST /api/submit
+        # Now it is like on the desktop: every project is saved in programs/.
+        # The projects have no "source" field, so create_submission uses the saved main.s
+        return backend.create_submission(projects, assignment, attachments, expand_loops)
 
     except ValueError as error:
         # Same as the Handler

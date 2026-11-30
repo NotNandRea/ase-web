@@ -26,7 +26,7 @@ CLAIM_JOB = """
         LIMIT 1
         FOR UPDATE SKIP LOCKED
     )
-    RETURNING id, request_key
+    RETURNING id, request_key, project_count, kind
 """
 
 # Mark the job as done
@@ -45,7 +45,7 @@ def connect():
 
 
 def claim_job(db):
-    """Take the oldest pending job. Return (job_id, request_key), or None if the queue is empty."""
+    """Take the oldest pending job. Return (job_id, request_key, project_count, kind), or None if the queue is empty."""
     return db.execute(CLAIM_JOB).fetchone()
 
 
