@@ -10,6 +10,8 @@ import boto3
 from ase_studio import backend
 from models import Job, Project
 
+from urllib.parse import quote
+
 
 BUCKET = os.environ["S3_BUCKET"]
 s3 = boto3.client("s3")
@@ -117,6 +119,19 @@ def copy_project_files(source: Project, destination: Project) -> None:
 def read_last_run(project: Project) -> dict | None:
     """Read the result of the project's last run, or None if it never ran"""
     return read_json(project_key(project, LAST_RUN_FILE))
+
+def full_pipeline_url(project: Project) -> str:
+    """Return a temporary link that downloads the full pipeline CSV of the project's last run"""
+    
+    return s3.generate_presigned_url(
+        "get_object",
+        Params={
+            "Bucket": BUCKET,
+            "Key": project_key(project, LAST_RUN_CSV_FILE),
+            "ResponseContentDisposition": 'attachment; filename="pipeline-full.csv"',
+        },
+        ExpiresIn=300,
+    )
 
 # --- JOB STUFF ---
 """References to a JOB"""

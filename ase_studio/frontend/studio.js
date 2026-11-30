@@ -1796,10 +1796,11 @@ async function run(stepAfterRun = false, resumeJobId = null) {  // ASE Web: resu
       current.memoryMap = trace.memoryMap || [];
       if (trace.tooLarge) {
         pipelineData = null;
+        current.fullPipelineCsv = true;  // ASE Web: the full CSV is on the server, Export CSV downloads it
         playbackCycle = null;
         stepMode = false;
         $("#step").textContent = "Run Step";
-        const notice = `Pipeline not displayed: ${trace.cycles} cycles exceeds the ${trace.limit}-cycle limit.\nExecuted instructions: ${trace.instructions} · Stalls: ${trace.stalls} · CPI: ${trace.cpi}\nFull pipeline CSV: ${trace.csvPath}`;
+        const notice = `Pipeline not displayed: ${trace.cycles} cycles exceeds the ${trace.limit}-cycle limit.\nExecuted instructions: ${trace.instructions} · Stalls: ${trace.stalls} · CPI: ${trace.cpi}\nFull pipeline CSV: use Export CSV to download it.`;
         lastNormalLog += `\n\n${notice}`;
         lastAdvancedLog += `\n\n${notice}`;
         updateLog();
@@ -1807,6 +1808,7 @@ async function run(stepAfterRun = false, resumeJobId = null) {  // ASE Web: resu
         showTab("output");
       } else {
         pipelineData = trace;
+        current.fullPipelineCsv = false;  // ASE Web: Export CSV saves the pipeline on screen, as in the original
         playbackCycle = stepAfterRun ? 1 : pipelineData.cycles;
         selectedRow = null;
         selectedColumn = stepAfterRun ? 1 : null;
@@ -1833,6 +1835,9 @@ async function run(stepAfterRun = false, resumeJobId = null) {  // ASE Web: resu
     $("#submit").disabled = false;
     $("#reset").disabled = false;
     $("#export-pipeline").disabled = !pipelineData;
+    if (current && current.fullPipelineCsv) {  // ASE Web: enabled also for the full CSV on the server
+      $("#export-pipeline").disabled = false;
+    }
     $("#expand-loops").disabled = false;
     $("#step").disabled = false;
     $("#run").textContent = "Run ▶";
@@ -2859,7 +2864,23 @@ function adjustCellWidth(delta) {
   if (pipelineData) renderPipeline();
 }
 
+// ASE Web: ask the server for a temporary link to the full pipeline CSV and download it
+async function downloadFullPipeline() {
+  try {
+    const response = await api("/api/pipeline/csv?name=" + encodeURIComponent(current.name));
+    window.location.href = response.url;
+  } catch (error) {
+    await showActionMessage("Export CSV", error.message);
+  }
+}
+
 function exportVisiblePipeline() {
+  
+  if (current && current.fullPipelineCsv) {  // ASE Web: a pipeline too long to display is downloaded whole from the server
+    downloadFullPipeline();
+    return;
+  }
+  
   if (!pipelineData || !current) return;
   const lastCycle = playbackCycle === null ? pipelineData.cycles : playbackCycle;
   const displayCycles = pipelineDisplayCycles(pipelineData)

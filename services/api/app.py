@@ -284,6 +284,29 @@ def get_job(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user)):
 
     return {"id": job_id, "status": status, "result": result}
 
+@app.get("/api/pipeline/csv")
+def get_pipeline_csv(name: str, owner: uuid.UUID = Depends(current_user)):
+    """Return a temporary link that downloads the full pipeline CSV of the project's last run"""
+    
+    name = backend.validate_project_name(name)
+
+    with Session(dao.engine) as session, session.begin():
+        project = dao.get_project(session, owner, name)
+        if project is None:
+            backend.fail("Project not found.", 404)
+
+        last_run = storage.read_last_run(project)
+        if last_run is None:
+            backend.fail("No trace has been generated for this project.", 404)
+
+        # check if the existing csv is from an old job or this one's
+        if not last_run["pipeline"].get("tooLarge"):
+            backend.fail("The full pipeline CSV is not available for this project.", 404)
+
+        url = storage.full_pipeline_url(project)
+
+    return {"url": url}
+
 # --- SUBMISSIONS STUFF ---
 
 @app.post("/api/submit")
