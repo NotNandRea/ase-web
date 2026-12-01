@@ -16,9 +16,11 @@ from sqlalchemy.orm import Session
 
 import storage
 
-from schemas import CreateProject, RenameProject, DeleteProject, DuplicateProject, SaveProject, SaveConfig, RunJob, JobCreated, JobStatus
+from schemas import CreateProject, RenameProject, DeleteProject, DuplicateProject, SaveProject, SaveConfig, RunJob, JobCreated, JobStatus, CreateSubmission
 
 from auth import current_user
+
+from helper import name_prefix
 
 
 app = FastAPI(title="ASE Web API")
@@ -310,9 +312,87 @@ def get_pipeline_csv(name: str, owner: uuid.UUID = Depends(current_user)):
 # --- SUBMISSIONS STUFF ---
 
 @app.post("/api/submit")
-def create_submission(owner: uuid.UUID = Depends(current_user)):
-    """ Creates a new submission """
-    pass
+def create_submission(body: CreateSubmission, owner: uuid.UUID = Depends(current_user)):
+    """Queue a submission of the selected projects"""
+
+    # --- SUBMISSION VALIDATION ---
+
+    # The checks of the original create_submission, done here before creating the job:
+    # a mistake is answered at once, without waiting in the queue
+    if not backend.ASSIGNMENT_NAME.fullmatch(body.assignment):
+        backend.fail("Assignment names may contain letters, digits, '_' and '-'.")
+    if len(body.projects) == 0:
+        backend.fail("Select at least one project for the submission.")
+    if len(body.projects) > backend.MAX_SUBMISSION_PROJECTS:
+        backend.fail(f"Select no more than {backend.MAX_SUBMISSION_PROJECTS} projects.")
+
+    # --- PREPARATION ---
+
+    names = []
+    for entry in body.projects:
+        name = backend.validate_project_name(entry.name)
+        if name in names:
+            backend.fail(f"The project '{name}' was selected more than once.")
+        names.append(name)
+
+    backend.decode_submission_attachments(body.attachments)
+
+
+    # --- PUTTING JOB IN QUEUE ---
+
+
+    job_id = uuid.uuid4()
+    request_key = storage.job_key(job_id, storage.REQUEST_FILE)
+
+    with Session(dao.engine) as session, session.begin():
+        # Like /api/run: the job first, so a second job of the same user is refused before saving anything
+        dao.create_job(session, job_id, owner, "submission", request_key, project_count=len(body.projects))
+
+        # The projects as they are saved on S3. The one open in the editor has its source:
+        # it is saved first, like the original create_submission does
+        projects = []
+        for entry in body.projects:
+            name = backend.validate_project_name(entry.name)
+            project = dao.get_project(session, owner, name)
+            if project is None:
+                backend.fail("Project not found.", 404)
+            if entry.source is not None:
+                storage.save_source(project, entry.source, entry.allowScaffoldEdit)
+            projects.append({"name": name,
+                             "text": storage.read_source(project),
+                             "config": storage.read_config(project)})
+    
+        # What the worker needs to run the original create_submission
+        user = dao.get_user(session, owner)
+        request = {
+            "assignment": body.assignment,
+            "expandLoops": body.expandLoops,
+            "namePrefix": name_prefix(user),
+            "projects": projects,
+            "attachments": body.attachments,
+        }
+        storage.write_request(job_id, request)
+
+    return {"jobId": job_id}
+
+@app.get("/api/jobs/{job_id}/archive")
+def get_job_archive(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user)):
+    """Return a temporary link that downloads the ZIP of a finished submission"""
+
+    with Session(dao.engine) as session, session.begin():
+        job = dao.get_job(session, owner, job_id)
+        if job is None:
+            backend.fail("Job not found.", 404)
+        if job.kind != "submission" or job.status != "done":
+            backend.fail("The submission ZIP is not available.", 404)
+        result = storage.read_result(job)
+
+    # A failed submission (build error, timeout...) has no ZIP
+    if result is None or "archive" not in result:
+        backend.fail("The submission ZIP is not available.", 404)
+
+    url = storage.archive_url(result["archive"])
+    return {"url": url}
 
 # --- FRONTEND STUFF ---
 

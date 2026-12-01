@@ -10,8 +10,6 @@ import boto3
 from ase_studio import backend
 from models import Job, Project
 
-from urllib.parse import quote
-
 
 BUCKET = os.environ["S3_BUCKET"]
 s3 = boto3.client("s3")
@@ -156,3 +154,18 @@ def write_last_run(project: Project, result: dict) -> None:
 def read_result(job: Job) -> dict | None:
     """Read the result of a finished job or None if it was already cleaned up"""
     return read_json(job.result_key)
+
+def archive_url(archive_key: str) -> str:
+    """Return a temporary link that downloads a submission ZIP, with the ZIP's own name"""
+    # The key ends with the ZIP name chosen by the backend, e.g. jobs/<id>/Dev_User_s000000_lab05.zip
+    filename = archive_key.split("/")[-1]
+
+    return s3.generate_presigned_url(
+        "get_object",
+        Params={
+            "Bucket": BUCKET,
+            "Key": archive_key,
+            "ResponseContentDisposition": f'attachment; filename="{filename}"',
+        },
+        ExpiresIn=300,
+    )

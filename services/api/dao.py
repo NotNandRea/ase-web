@@ -110,7 +110,7 @@ def claim_result(session: Session, job: Job) -> bool:
         return False
     return True
 
-def fail_stale_jobs(session, owner):
+def fail_stale_jobs(session: Session, owner: uuid.UUID) -> None:
     """Mark as failed the running jobs of the user that started more than
     project_count * JOB_TIMEOUT + STALE_MARGIN seconds ago, because their worker is dead
     """
@@ -121,3 +121,10 @@ def fail_stale_jobs(session, owner):
                - timedelta(seconds=STALE_MARGIN))
         .values(status="failed")
     )
+    
+
+# --- USER STUFF ---
+
+def get_user(session: Session, user_id: uuid.UUID) -> User | None:
+    """Return a user, or None if it does not exist"""
+    return session.scalar(select(User).where(User.id == user_id))

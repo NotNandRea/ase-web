@@ -1574,8 +1574,18 @@ async function prepareSubmission() {
   lastAdvancedLog = lastNormalLog;
   updateLog();
   showTab("output");
+
+  // ASE Web: block the page with a modal and count the seconds until the job ends, as in run()
+  const submitStarted = Date.now();
+  $("#run-status").textContent = "Waiting in queue…";
+  $("#run-timer").textContent = "0 s";
+  $("#run-dialog").showModal();
+  const submitTimer = setInterval(() => {
+    $("#run-timer").textContent = Math.floor((Date.now() - submitStarted) / 1000) + " s";
+  }, 1000);
+
   try {
-    const result = await api("/api/submit", {
+      const response = await api("/api/submit", {  // ASE Web: the submission is a job, wait for its result
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
@@ -1585,6 +1595,8 @@ async function prepareSubmission() {
         expandLoops: $("#submission-expand-loops").checked
       })
     });
+    const result = await waitForJob(response.jobId);
+    
     if (currentWasSelected && current?.name === submittedProjectName) {
       scaffoldEditAuthorized = false;
       savedSource = submittedSource;
@@ -1602,54 +1614,31 @@ async function prepareSubmission() {
     updateLog();
     if (result.ok && result.archive) {
       try {
-        await api("/api/submission/reveal", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({archive: result.archive})
-        });
+        // ASE Web: download the ZIP from the server instead of opening its folder
+        const download = await api("/api/jobs/" + response.jobId + "/archive");
+        window.location.href = download.url;
       } catch (revealError) {
-        const warning = "The submission was created, but its folder could not be opened: " + revealError.message;
+        const warning = "The submission was created, but it could not be downloaded: " + revealError.message;
         lastNormalLog += "\n\n" + warning;
         lastAdvancedLog += "\n\n" + warning;
         updateLog();
       }
     }
-    if (result.ok && currentWasSelected && current?.name === submittedProjectName) {
-      const trace = await api("/api/pipeline?name=" + encodeURIComponent(current.name));
-      appendSimulationReports(trace);
-      current.dataSymbols = trace.dataSymbols || [];
-      current.initialMemory = trace.initialMemory || {};
-      current.memoryMap = trace.memoryMap || [];
-      if (trace.tooLarge) {
-        pipelineData = null;
-        playbackCycle = null;
-        stepMode = false;
-        $("#step").textContent = "Run Step";
-        const notice = "Pipeline not displayed: " + trace.cycles + " cycles exceeds the " + trace.limit + "-cycle limit.\nExecuted instructions: " + trace.instructions + " · Stalls: " + trace.stalls + " · CPI: " + trace.cpi + "\nFull pipeline CSV: " + trace.csvPath;
-        lastNormalLog += "\n\n" + notice;
-        lastAdvancedLog += "\n\n" + notice;
-        updateLog();
-        renderPipeline();
-        showTab("output");
-      } else {
-        pipelineData = trace;
-        playbackCycle = pipelineData.cycles;
-        selectedColumn = null;
-        stepMode = false;
-        $("#step").textContent = "Run Step";
-        $("#export-pipeline").disabled = false;
-        $("#expand-loops").disabled = false;
-        renderPipeline();
-      }
-    }
+  // ASE Web: no pipeline reload, the submission runs in the job folder and does not change the project's last run
   } catch (error) {
     lastNormalLog = "Submission failed\n" + error.message;
     lastAdvancedLog = lastNormalLog;
     updateLog();
   } finally {
+    clearInterval(submitTimer);  // ASE Web: stop the clock and close the modal
+    $("#run-dialog").close();
+
     controls.forEach(selector => { $(selector).disabled = false; });
     $("#submit").textContent = "Submit";
     $("#export-pipeline").disabled = !pipelineData;
+    if (current && current.fullPipelineCsv) {  // ASE Web: enabled also for the full CSV on the server
+      $("#export-pipeline").disabled = false;
+    }
     $("#expand-loops").disabled = false;
   }
 }
@@ -3965,7 +3954,41 @@ document.addEventListener("visibilitychange", () => {
 });
 
 
-// ASE Web: after a page reload, wait again for the Run the user had started
+// ASE Web: after a page reload, wait again for the submission the user had started and download its ZIP
+async function resumeSubmission(jobId) {
+  lastNormalLog = "Building and simulating the selected project(s)…";
+  lastAdvancedLog = lastNormalLog;
+  updateLog();
+  showTab("output");
+
+  const submitStarted = Date.now();
+  $("#run-status").textContent = "Waiting in queue…";
+  $("#run-timer").textContent = "0 s";
+  $("#run-dialog").showModal();
+  const submitTimer = setInterval(() => {
+    $("#run-timer").textContent = Math.floor((Date.now() - submitStarted) / 1000) + " s";
+  }, 1000);
+
+  try {
+    const result = await waitForJob(jobId);
+    lastNormalLog = result.output;
+    lastAdvancedLog = result.advancedOutput || result.output;
+    updateLog();
+    if (result.ok && result.archive) {
+      const download = await api("/api/jobs/" + jobId + "/archive");
+      window.location.href = download.url;
+    }
+  } catch (error) {
+    lastNormalLog = "Submission failed\n" + error.message;
+    lastAdvancedLog = lastNormalLog;
+    updateLog();
+  } finally {
+    clearInterval(submitTimer);
+    $("#run-dialog").close();
+  }
+}
+
+// ASE Web: after a page reload, wait again for the Run or the submission the user had started
 async function resumeActiveJob() {
   let active;
   try {
@@ -3976,6 +3999,10 @@ async function resumeActiveJob() {
   const job = active.job;
   if (job === null) {
     return;   // no job in progress
+  }
+  if (job.kind === "submission") {
+    await resumeSubmission(job.id);   // a submission has no project to open
+    return;
   }
   if (job.kind !== "run") {
     return;   // only a Run can be resumed in the editor
