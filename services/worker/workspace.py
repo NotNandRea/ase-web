@@ -6,6 +6,7 @@ Inside the job folder we create:
 
     setup_default      symlink to the repository's file
     gem5/              symlink to the repository's folder
+    tools              symlink to the repository's folder
     programs/demo.mk   symlink to the repository's file
     programs/          the project will be created here by run_job.py
     results/           gem5 writes its output here
@@ -33,4 +34,5 @@ def create(job_dir):
     # Links to the shared parts of the repository.
     (job_dir / "setup_default").symlink_to(REPO / "setup_default")
     (job_dir / "gem5").symlink_to(REPO / "gem5")
+    (job_dir / "tools").symlink_to(REPO / "tools")
     (job_dir / "programs" / "demo.mk").symlink_to(REPO / "programs" / "demo.mk")

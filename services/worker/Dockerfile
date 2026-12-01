@@ -40,17 +40,9 @@ COPY programs/demo.mk ./programs/demo.mk
 COPY ase_studio/ ./ase_studio/
 COPY services/worker/*.py ./services/worker/
 
-# Where the installers put the tools inside this image.
-# setup_default sources these values instead of its ${WORK_DIR}/tools defaults,
-# because WORK_DIR is the job folder at run time.
-ENV RISCV_TOOLCHAIN_PATH=/app/tools/riscv-toolchain/bin \
-    GEM5_INSTALLATION_PATH=/app/tools/gem5/build/RISCV/gem5.opt \
-    GEM5_SRC=/app/tools/gem5 \
-    GEM5_SIMULATION_SCRIPT=./gem5/riscv_in_order_hen_patt.py
-
 # /app: the backend import ("from ase_studio import backend").
-# gem5/configs: the gem5 scripts import "common"
-ENV PYTHONPATH=/app:/app/tools/gem5/configs \
+# gem5/configs is added by setup_default through the job folder's tools link
+ENV PYTHONPATH=/app \
     PYTHONUNBUFFERED=1
 
 # Run as an unprivileged user, the code and tools stay owned by root.

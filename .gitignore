@@ -67,5 +67,5 @@ g5v_pipeline.txt
 tools/
 
 # new services
-compose.yaml
+/compose.yaml
 .env

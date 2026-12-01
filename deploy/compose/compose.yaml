@@ -1,0 +1,18 @@
+# ASE Web test environment (Docker Compose)
+
+name: ase-web-test
+
+services:
+  api:
+    image: ghcr.io/notnandrea/ase-web-api:latest
+    pull_policy: always
+    env_file: ../../.env
+    ports:
+      - "8080:8000"
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/notnandrea/ase-web-worker:latest
+    pull_policy: always
+    env_file: ../../.env
+    restart: unless-stopped
