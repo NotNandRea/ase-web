@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ase-web-api
+  namespace: ase-web 
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ase-web-api
+  template:
+    metadata:
+      labels:
+        app: ase-web-api
+    spec:
+      containers:
+      - name: api
+        image: ghcr.io/notnandrea/ase-web-api:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8000
+        envFrom:
+            - configMapRef:
+                name: ase-web-config
+            - secretRef:
+                name: ase-web-secret

@@ -69,3 +69,5 @@ tools/
 # new services
 /compose.yaml
 .env
+/deploy/k3d/
+deploy/k8s/secret.yaml

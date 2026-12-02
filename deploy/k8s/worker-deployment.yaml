@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ase-web-worker
+  namespace: ase-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ase-web-worker
+  template:
+    metadata:
+      labels:
+        app: ase-web-worker
+    spec:
+      shareProcessNamespace: true # protect from zombie processes of the worker, kills timeouted jobs
+      containers:
+      - name: worker
+        image: ghcr.io/notnandrea/ase-web-worker:latest
+        imagePullPolicy: Always
+        envFrom:
+            - configMapRef:
+                name: ase-web-config
+            - secretRef:
+                name: ase-web-secret

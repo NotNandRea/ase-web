@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ase-web-config
+  namespace: ase-web
+data:
+  # compatibility for non amazon providers
+  AWS_REQUEST_CHECKSUM_CALCULATION: "when_required"
+  AWS_RESPONSE_CHECKSUM_VALIDATION: "when_required"
+
+  # Maximum seconds per project a job may run (the job is killed after this * its projects and
+  # reported as an error), read by both the API and the worker so they always agree
+  WORKER_JOB_TIMEOUT: "60"
+  # Maximum seconds the worker sleeps before checking the queue, even without a NOTIFY
+  WORKER_WAKEUP_TIMEOUT: "60"
+  # Optional: programs with more cycles than this are not displayed, the full pipeline goes to a CSV instead
+  # (setup_default uses 3000 when it is not set)
+  PIPELINE_DISPLAY_CYCLE_LIMIT: "3000"
+  # Uncomment to accept the memory/cache fields of the job config (otherwise they are reset to defaults).
+  # Any value enables it, even an empty one: to disable it, the line must stay commented out.
+  # ASE_STUDIO_DEVELOPER: "1"
