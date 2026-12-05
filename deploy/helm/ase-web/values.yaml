@@ -1,0 +1,39 @@
+# Container images (published by the GitHub Actions CI on GHCR)
+api:
+  image:
+    repository: ghcr.io/notnandrea/ase-web-api
+    tag: latest
+    pullPolicy: Always
+  replicas: 1
+
+worker:
+  image:
+    repository: ghcr.io/notnandrea/ase-web-worker
+    tag: latest
+    pullPolicy: Always
+  replicas: 1
+
+# Non-secret settings shared by the API and the worker
+config:
+  # compatibility for non amazon providers
+  awsRequestChecksumCalculation: when_required
+  awsResponseChecksumValidation: when_required
+  # Maximum seconds per project a job may run (the job is killed after this * its projects and
+  # reported as an error), read by both the API and the worker so they always agree
+  workerJobTimeout: 60
+  # Maximum seconds the worker sleeps before checking the queue, even without a NOTIFY
+  workerWakeupTimeout: 60
+  # Programs with more cycles than this are not displayed, the full pipeline goes to a CSV instead
+  pipelineDisplayCycleLimit: 3000
+
+# Secret with DATABASE_URL and the S3 credentials, created outside the chart
+existingSecret: ase-web-secret
+
+# Gateway the HTTPRoute attaches to (provided by the cluster, not created by this chart)
+gateway:
+  name: crownlabs-main
+  namespace: crownlabs-production
+  sectionName: https
+
+# Hostname the application answers on
+hostname: crownlabs.local

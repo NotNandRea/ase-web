@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ase-web-api
+spec:
+  selector:
+    app: ase-web-api
+  ports:
+    - port: 8000
+      targetPort: 8000

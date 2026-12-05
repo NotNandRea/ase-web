@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ase-web-config
+data:
+  AWS_REQUEST_CHECKSUM_CALCULATION: {{ .Values.config.awsRequestChecksumCalculation | quote }}
+  AWS_RESPONSE_CHECKSUM_VALIDATION: {{ .Values.config.awsResponseChecksumValidation | quote }}
+  WORKER_JOB_TIMEOUT: {{ .Values.config.workerJobTimeout | quote }}
+  WORKER_WAKEUP_TIMEOUT: {{ .Values.config.workerWakeupTimeout | quote }}
+  PIPELINE_DISPLAY_CYCLE_LIMIT: {{ .Values.config.pipelineDisplayCycleLimit | quote }}

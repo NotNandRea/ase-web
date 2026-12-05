@@ -8,6 +8,7 @@ on:
       - ase_studio/**
       - .dockerignore
       - .github/workflows/api.yaml
+      - db/schema.sql
   workflow_dispatch:
 
 permissions:
