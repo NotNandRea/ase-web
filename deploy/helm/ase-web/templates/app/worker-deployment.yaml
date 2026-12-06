@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ase-web-worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      app: ase-web-worker
+  template:
+    metadata:
+      labels:
+        app: ase-web-worker
+    spec:
+      shareProcessNamespace: true
+      containers:
+        - name: worker
+          image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"
+          imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: ase-web-config
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          env:
+          {{- if .Values.postgres.enabled }}
+            - name: DATABASE_URL
+              value: "postgresql://{{ .Values.postgres.user }}:$(POSTGRES_PASSWORD)@ase-web-postgres:5432/{{ .Values.postgres.database }}"
+          {{- end }}
+          
+          {{- if .Values.versitygw.enabled }}
+            # In-cluster S3: address, region and bucket are known, only the keys come from the Secret
+            - name: AWS_ENDPOINT_URL
+              value: "http://ase-web-versitygw:7070"
+            - name: AWS_DEFAULT_REGION
+              value: {{ .Values.versitygw.region }}
+            - name: S3_BUCKET
+              value: {{ .Values.versitygw.bucket }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: VERSITYGW_ACCESS_KEY
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: VERSITYGW_SECRET_KEY
+          {{- end }}

@@ -55,3 +55,27 @@ postgres:
     repository: ghcr.io/notnandrea/ase-web-initdb
     tag: latest
     pullPolicy: Always
+
+
+# In-cluster S3 (Versity S3 Gateway)
+versitygw:
+  enabled: true
+  image:
+    repository: versity/versitygw
+    tag: "v1.11.0"
+    pullPolicy: IfNotPresent
+  
+  # Small image with a shell, used by the init container that creates the bucket folder
+  initS3:
+    repository: busybox
+    tag: "1.38"
+    pullPolicy: IfNotPresent
+  
+  # Bucket used by the API and the worker
+  bucket: ase-web
+  # S3 region name
+  region: versity
+  
+  storage:
+    size: 20Gi
+    storageClass: ""   # empty = the cluster's default StorageClass

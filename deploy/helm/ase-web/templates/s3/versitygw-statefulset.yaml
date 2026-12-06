@@ -1,0 +1,65 @@
+{{- if .Values.versitygw.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ase-web-versitygw
+spec:
+  serviceName: ase-web-versitygw
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ase-web-versitygw
+  template:
+    metadata:
+      labels:
+        app: ase-web-versitygw
+    spec:
+      initContainers:
+        - name: create-bucket
+          image: "{{ .Values.versitygw.initS3.repository }}:{{ .Values.versitygw.initS3.tag }}"
+          imagePullPolicy: {{ .Values.versitygw.initS3.pullPolicy }}
+          command: ["mkdir", "-p", "/data/buckets/{{ .Values.versitygw.bucket }}"]
+          volumeMounts:
+            - name: s3data
+              mountPath: /data
+      containers:
+        - name: versitygw
+          image: "{{ .Values.versitygw.image.repository }}:{{ .Values.versitygw.image.tag }}"
+          imagePullPolicy: {{ .Values.versitygw.image.pullPolicy }}
+          ports:
+            - containerPort: 7070
+          env:
+            - name: ROOT_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: VERSITYGW_ACCESS_KEY
+            - name: ROOT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: VERSITYGW_SECRET_KEY
+            - name: VGW_REGION
+              value: {{ .Values.versitygw.region | quote }}
+            - name: VGW_PORT
+              value: "0.0.0.0:7070"
+            - name: VGW_BACKEND
+              value: posix
+            - name: VGW_BACKEND_ARG
+              value: /data/buckets
+          volumeMounts:
+            - name: s3data
+              mountPath: /data
+  
+  volumeClaimTemplates:
+    - metadata:
+        name: s3data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.versitygw.storage.storageClass }}
+        storageClassName: {{ .Values.versitygw.storage.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.versitygw.storage.size }}
+{{- end }}
