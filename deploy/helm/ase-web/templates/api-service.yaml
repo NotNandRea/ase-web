@@ -3,6 +3,7 @@ kind: Service
 metadata:
   name: ase-web-api
 spec:
+  type: ClusterIP
   selector:
     app: ase-web-api
   ports:

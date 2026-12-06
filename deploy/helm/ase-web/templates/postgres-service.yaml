@@ -1,0 +1,13 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ase-web-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: ase-web-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+{{- end }}

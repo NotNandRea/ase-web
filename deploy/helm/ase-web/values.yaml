@@ -37,3 +37,21 @@ gateway:
 
 # Hostname the application answers on
 hostname: crownlabs.local
+
+# In-cluster PostgreSQL
+postgres:
+  enabled: true
+  image: postgres:17
+  user: ase
+  database: ase
+  storage:
+    size: 5Gi
+    storageClass: ""   # empty = the cluster default StorageClass
+
+  devUser:
+    enabled: true
+  
+  initDB:
+    repository: ghcr.io/notnandrea/ase-web-initdb
+    tag: latest
+    pullPolicy: Always

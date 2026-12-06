@@ -22,3 +22,8 @@ spec:
                 name: ase-web-config
             - secretRef:
                 name: {{ .Values.existingSecret }}
+          {{- if .Values.postgres.enabled }}
+          env:
+            - name: DATABASE_URL
+              value: "postgresql://{{ .Values.postgres.user }}:$(POSTGRES_PASSWORD)@ase-web-postgres:5432/{{ .Values.postgres.database }}"
+          {{- end }}

@@ -1,0 +1,69 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ase-web-postgres
+spec:
+  serviceName: ase-web-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ase-web-postgres
+  template:
+    metadata:
+      labels:
+        app: ase-web-postgres
+    spec:
+      initContainers:
+        - name: copy-schema
+          image: "{{ .Values.postgres.initDB.repository }}:{{ .Values.postgres.initDB.tag }}"
+          imagePullPolicy: {{ .Values.postgres.initDB.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              cp /schema.sql /initdb/01-schema.sql
+              {{- if .Values.postgres.devUser }}
+              cp /dev-user.sql /initdb/02-dev-user.sql
+              {{- end }}
+          volumeMounts:
+            - name: initdb
+              mountPath: /initdb
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user }}
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: initdb
+          emptyDir: {}
+  
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.postgres.storage.storageClass }}
+        storageClassName: {{ .Values.postgres.storage.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage.size }}
+{{- end }}
