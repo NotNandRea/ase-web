@@ -111,7 +111,14 @@ def submit(projects, assignment, attachments, expand_loops, name_prefix):
         # POST /api/submit
         # Now it is like on the desktop: every project is saved in programs/.
         # The projects have no "source" field, so create_submission uses the saved main.s
-        return backend.create_submission(projects, assignment, attachments, expand_loops)
+        result = backend.create_submission(projects, assignment, attachments, expand_loops)
+
+        # The backend shows where the ZIP is on the desktop's disk: on the web the browser downloads it
+        if "archive" in result:
+            shown_path = backend.portable_environment_value(result["archive"])
+            result["output"] = result["output"].replace(f"Submission ready: {shown_path}", "Submission ready.")
+            result["advancedOutput"] = result["advancedOutput"].replace(f"Created {shown_path}.", "Created the submission ZIP.")
+        return result
 
     except ValueError as error:
         # Same as the Handler

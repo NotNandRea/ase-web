@@ -4,6 +4,7 @@ import json
 import os
 import uuid
 import copy
+from collections.abc import Iterator
 
 import boto3
 
@@ -44,6 +45,15 @@ def delete_prefix(prefix: str) -> None:
     listing = s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix)
     for item in listing.get("Contents", []):
         s3.delete_object(Bucket=BUCKET, Key=item["Key"])
+
+def open_stream(key: str) -> Iterator[bytes] | None:
+    """Open a file on S3 to be read in pieces, or None if it does not exist"""
+    try:
+        body = s3.get_object(Bucket=BUCKET, Key=key)["Body"]
+    except s3.exceptions.NoSuchKey:
+        return None
+    # 1 MiB per piece: the default of boto3 is 1 KiB, too small for files of several MB
+    return body.iter_chunks(chunk_size=1024 * 1024)
 
 # --- KEY CREATION ---
 
@@ -118,19 +128,6 @@ def read_last_run(project: Project) -> dict | None:
     """Read the result of the project's last run, or None if it never ran"""
     return read_json(project_key(project, LAST_RUN_FILE))
 
-def full_pipeline_url(project: Project) -> str:
-    """Return a temporary link that downloads the full pipeline CSV of the project's last run"""
-    
-    return s3.generate_presigned_url(
-        "get_object",
-        Params={
-            "Bucket": BUCKET,
-            "Key": project_key(project, LAST_RUN_CSV_FILE),
-            "ResponseContentDisposition": 'attachment; filename="pipeline-full.csv"',
-        },
-        ExpiresIn=300,
-    )
-
 # --- JOB STUFF ---
 """References to a JOB"""
 
@@ -154,18 +151,3 @@ def write_last_run(project: Project, result: dict) -> None:
 def read_result(job: Job) -> dict | None:
     """Read the result of a finished job or None if it was already cleaned up"""
     return read_json(job.result_key)
-
-def archive_url(archive_key: str) -> str:
-    """Return a temporary link that downloads a submission ZIP, with the ZIP's own name"""
-    # The key ends with the ZIP name chosen by the backend, e.g. jobs/<id>/Dev_User_s000000_lab05.zip
-    filename = archive_key.split("/")[-1]
-
-    return s3.generate_presigned_url(
-        "get_object",
-        Params={
-            "Bucket": BUCKET,
-            "Key": archive_key,
-            "ResponseContentDisposition": f'attachment; filename="{filename}"',
-        },
-        ExpiresIn=300,
-    )

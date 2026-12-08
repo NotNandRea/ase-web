@@ -3,9 +3,10 @@
 import json
 import os
 import uuid
+from urllib.parse import quote
 
 from fastapi import FastAPI, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from ase_studio import backend
@@ -22,6 +23,8 @@ from auth import current_user
 
 from helper import name_prefix
 
+
+DOWNLOAD_CSV_URL_BASE = "/api/pipeline/csv/download?name="
 
 app = FastAPI(title="ASE Web API")
 
@@ -288,7 +291,7 @@ def get_job(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user)):
 
 @app.get("/api/pipeline/csv")
 def get_pipeline_csv(name: str, owner: uuid.UUID = Depends(current_user)):
-    """Return a temporary link that downloads the full pipeline CSV of the project's last run"""
+    """Return link that downloads the full pipeline CSV of the project's last run"""
     
     name = backend.validate_project_name(name)
 
@@ -305,9 +308,40 @@ def get_pipeline_csv(name: str, owner: uuid.UUID = Depends(current_user)):
         if not last_run["pipeline"].get("tooLarge"):
             backend.fail("The full pipeline CSV is not available for this project.", 404)
 
-        url = storage.full_pipeline_url(project)
+    url = DOWNLOAD_CSV_URL_BASE + quote(name)
 
     return {"url": url}
+
+@app.get("/api/pipeline/csv/download")
+def download_pipeline_csv(name: str, owner: uuid.UUID = Depends(current_user)):
+    """Actually downloads the full pipeline CSV of the project's last run"""
+    
+    name = backend.validate_project_name(name)
+
+    with Session(dao.engine) as session, session.begin():
+        project = dao.get_project(session, owner, name)
+        if project is None:
+            backend.fail("Project not found.", 404)
+
+        last_run = storage.read_last_run(project)
+        if last_run is None:
+            backend.fail("No trace has been generated for this project.", 404)
+
+        # check if the existing csv is from an old job or this one's
+        if not last_run["pipeline"].get("tooLarge"):
+            backend.fail("The full pipeline CSV is not available for this project.", 404)
+
+        project_csv_key = storage.project_key(project, storage.LAST_RUN_CSV_FILE)
+        
+    stream = storage.open_stream(project_csv_key)
+    
+    if stream is None:
+        backend.fail("The full pipeline CSV is not available for this project.", 404)
+        
+    return StreamingResponse(
+        stream,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
 # --- SUBMISSIONS STUFF ---
 
@@ -377,7 +411,7 @@ def create_submission(body: CreateSubmission, owner: uuid.UUID = Depends(current
 
 @app.get("/api/jobs/{job_id}/archive")
 def get_job_archive(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user)):
-    """Return a temporary link that downloads the ZIP of a finished submission"""
+    """Return a link that downloads the ZIP of a finished submission"""
 
     with Session(dao.engine) as session, session.begin():
         job = dao.get_job(session, owner, job_id)
@@ -391,8 +425,36 @@ def get_job_archive(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user))
     if result is None or "archive" not in result:
         backend.fail("The submission ZIP is not available.", 404)
 
-    url = storage.archive_url(result["archive"])
+    url = f"/api/jobs/{job_id}/archive/download"
     return {"url": url}
+
+@app.get("/api/jobs/{job_id}/archive/download")
+def download_job_archive(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user)):
+    """Actually downloads the ZIP of a finished submission"""
+
+    with Session(dao.engine) as session, session.begin():
+        job = dao.get_job(session, owner, job_id)
+        if job is None:
+            backend.fail("Job not found.", 404)
+        if job.kind != "submission" or job.status != "done":
+            backend.fail("The submission ZIP is not available.", 404)
+        result = storage.read_result(job)
+
+    # A failed submission (build error, timeout...) has no ZIP
+    if result is None or "archive" not in result:
+        backend.fail("The submission ZIP is not available.", 404)
+        
+    archive_key = result["archive"]
+    filename = archive_key.split("/")[-1]
+    stream = storage.open_stream(archive_key)
+    
+    if stream is None:
+        backend.fail("The submission ZIP is not available.", 404)
+        
+    return StreamingResponse(
+        stream,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 # --- FRONTEND STUFF ---
 
