@@ -6,6 +6,7 @@ on:
     paths:
       - services/worker/**
       - ase_studio/**
+      - '!ase_studio/frontend/**'
       - utils/**
       - ase_studio_branches.json
       - setup_default
