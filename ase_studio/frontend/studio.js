@@ -238,7 +238,7 @@ function setEditorFontSize(value) {
 }
 
 async function api(url, options = {}) {
-  const response = await fetch(url, options);
+  const response = await fetch("." + url, options);
   const text = await response.text();
   let data;
   try {

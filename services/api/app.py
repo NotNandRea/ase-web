@@ -24,7 +24,7 @@ from auth import current_user
 from helper import name_prefix
 
 
-DOWNLOAD_CSV_URL_BASE = "/api/pipeline/csv/download?name="
+DOWNLOAD_CSV_URL_BASE = "./api/pipeline/csv/download?name="
 
 app = FastAPI(title="ASE Web API")
 
@@ -425,7 +425,7 @@ def get_job_archive(job_id: uuid.UUID, owner: uuid.UUID = Depends(current_user))
     if result is None or "archive" not in result:
         backend.fail("The submission ZIP is not available.", 404)
 
-    url = f"/api/jobs/{job_id}/archive/download"
+    url = f"./api/jobs/{job_id}/archive/download"
     return {"url": url}
 
 @app.get("/api/jobs/{job_id}/archive/download")
