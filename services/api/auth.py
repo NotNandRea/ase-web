@@ -14,13 +14,12 @@ AUTH_MODE = os.environ.get("AUTH_MODE", "dev")
 OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "") # endpoint of the realm, example: https://auth.example.com/realms/ase
 OIDC_AUDIENCE = os.environ.get("OIDC_AUDIENCE", "") # name of the keycloak client, example: ase-web-api
 
+# Keycloak public keys downloaded at the first login then cached (not used in dev mode)
+jwks_client = None
 if AUTH_MODE == "oidc":
     if OIDC_ISSUER == "" or OIDC_AUDIENCE == "":
         raise RuntimeError("AUTH_MODE=oidc needs OIDC_ISSUER and OIDC_AUDIENCE")
-    
-    
-# Keycloak public keys, downloaded at the first login, then cached
-jwks_client = jwt.PyJWKClient(OIDC_ISSUER + "/protocol/openid-connect/certs")
+    jwks_client = jwt.PyJWKClient(OIDC_ISSUER + "/protocol/openid-connect/certs")
 
 
 def verified_claims(request: Request) -> dict:
