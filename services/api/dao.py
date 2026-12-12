@@ -4,7 +4,7 @@ import os
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import create_engine, func, select, text, update
+from sqlalchemy import create_engine, func, select, text, update, insert
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -124,6 +124,10 @@ def fail_stale_jobs(session: Session, owner: uuid.UUID) -> None:
     
 
 # --- USER STUFF ---
+
+def create_user(session: Session, user_id: uuid.UUID, student_id: str, name: str, last_name: str) -> None:
+    """Insert a user"""
+    session.add(User(id=user_id, student_id=student_id, name=name, last_name=last_name))
 
 def get_user(session: Session, user_id: uuid.UUID) -> User | None:
     """Return a user, or None if it does not exist"""
