@@ -9,3 +9,7 @@ data:
   WORKER_JOB_TIMEOUT: {{ .Values.config.workerJobTimeout | quote }}
   WORKER_WAKEUP_TIMEOUT: {{ .Values.config.workerWakeupTimeout | quote }}
   PIPELINE_DISPLAY_CYCLE_LIMIT: {{ .Values.config.pipelineDisplayCycleLimit | quote }}
+
+  AUTH_MODE: {{ .Values.auth.mode | quote }}
+  OIDC_ISSUER: {{ .Values.auth.oidcIssuer | quote }}
+  OIDC_AUDIENCE: {{ .Values.auth.oidcAudience | quote }}

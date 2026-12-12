@@ -79,3 +79,11 @@ versitygw:
   storage:
     size: 20Gi
     storageClass: ""   # empty = the cluster's default StorageClass
+
+auth:
+  # oidc: the user comes from keycloak. dev: every request is the fixed dev user
+  mode: oidc
+  # Keycloak realm that issues the tokens (the "iss" claim)
+  oidcIssuer: https://auth.ng.crownlabs.polito.it/realms/crownlabs
+  # Client the tokens are issued for (the "aud" claim): the clientID of the SecurityPolicy
+  oidcAudience: k8s
