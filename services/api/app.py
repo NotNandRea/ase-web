@@ -53,6 +53,10 @@ def logout(request: Request):
     # set the cookies to expire in the redirect response
     for name in cookie_names:
         response.delete_cookie(name)
+    
+    # tell the browser to throw away the copy in cache otherwise it may reuse the old cookies and log in again
+    response.headers["Clear-Site-Data"] = '"cache"'
+    
     return response
 
 # --- PROJECTS STUFF ---
