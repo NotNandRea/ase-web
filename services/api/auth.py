@@ -23,6 +23,10 @@ if AUTH_MODE == "oidc":
         raise RuntimeError("AUTH_MODE=oidc needs OIDC_ISSUER and OIDC_AUDIENCE")
     jwks_client = jwt.PyJWKClient(OIDC_ISSUER + "/protocol/openid-connect/certs")
 
+# Cookies created by Envoy at the login
+# IMPORTANT: they all end with the same suffix
+ENVOY_COOKIES = ["IdToken-", "AccessToken-", "RefreshToken-", "OauthHMAC-", "OauthExpires-"]
+
 
 def verified_claims(request: Request) -> dict:
     """Returns the content of the ID token after checking signature, issuer, audience and expiry"""
@@ -63,3 +67,27 @@ def current_user(request: Request) -> uuid.UUID:
         if dao.get_user(session, user_id) is None:
             dao.create_user(session, user_id, student_id, name, last_name)
     return user_id
+
+
+def logout_data(request: Request) -> tuple[str, list[str]]:
+    """Returns the Keycloak logout URL and the names of the Envoy cookies to delete"""
+    
+    id_cookie = None
+    
+    # scans every cookie to find the one that starts with "IdToken-" in order to get the suffix
+    for name in request.cookies:
+        if name.startswith("IdToken-"):
+            id_cookie = name
+    if id_cookie is None:
+        backend.fail("Not authenticated.", 401)
+
+    token = request.cookies[id_cookie] # with this Keycloak logs out without asking for confirmation
+    logout_url = OIDC_ISSUER + "/protocol/openid-connect/logout?id_token_hint=" + token
+
+    # actually extract the suffix (common for every cookie)
+    suffix = id_cookie.removeprefix("IdToken-")
+    cookie_names = []
+    # build the list of the names of the cookies to delete
+    for prefix in ENVOY_COOKIES:
+        cookie_names.append(prefix + suffix)
+    return logout_url, cookie_names

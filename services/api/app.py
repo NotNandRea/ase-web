@@ -6,7 +6,7 @@ import uuid
 from urllib.parse import quote
 
 from fastapi import FastAPI, Depends, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from ase_studio import backend
@@ -19,7 +19,7 @@ import storage
 
 from schemas import CreateProject, RenameProject, DeleteProject, DuplicateProject, SaveProject, SaveConfig, RunJob, JobCreated, JobStatus, CreateSubmission
 
-from auth import current_user
+from auth import current_user, logout_data
 
 from helper import name_prefix
 
@@ -42,6 +42,18 @@ def get_health():
                 "multiIssueCpu": backend.ENABLE_MULTI_ISSUE_CPU,
             }
         }
+    
+@app.get("/api/logout")
+def logout(request: Request):
+    """ Logs the user out """
+    logout_url, cookie_names = logout_data(request)
+
+    # build the response with the redirect to Keycloak logout
+    response = RedirectResponse(logout_url)
+    # set the cookies to expire in the redirect response
+    for name in cookie_names:
+        response.delete_cookie(name)
+    return response
 
 # --- PROJECTS STUFF ---
 

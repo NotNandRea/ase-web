@@ -4016,3 +4016,9 @@ async function resumeActiveJob() {
 
 loadStudioVersion();
 loadProjects().then(checkForUpdate).then(resumeActiveJob);
+
+// ASE Web: logout button, the API closes the Envoy and Keycloak sessions
+$("#submit").insertAdjacentHTML("afterend", '<button id="logout">Logout</button>');
+$("#logout").onclick = () => {
+  window.location.href = "./api/logout";
+};
