@@ -13,3 +13,5 @@ data:
   AUTH_MODE: {{ .Values.auth.mode | quote }}
   OIDC_ISSUER: {{ .Values.auth.oidcIssuer | quote }}
   OIDC_AUDIENCE: {{ .Values.auth.oidcAudience | quote }}
+
+  CLEANUP_MAX_AGE_DAYS: {{ .Values.config.cleanupMaxAgeDays | quote }}

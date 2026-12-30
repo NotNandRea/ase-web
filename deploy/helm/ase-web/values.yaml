@@ -13,6 +13,13 @@ worker:
     pullPolicy: Always
   replicas: 1
 
+cleanup:
+  image:
+    repository: ghcr.io/notnandrea/ase-web-cleanup
+    tag: latest
+    pullPolicy: Always
+  replicas: 1
+
 # Non-secret settings shared by the API and the worker
 config:
   # compatibility for non amazon providers
@@ -25,6 +32,8 @@ config:
   workerWakeupTimeout: 60
   # Programs with more cycles than this are not displayed, the full pipeline goes to a CSV instead
   pipelineDisplayCycleLimit: 3000
+  # Jobs older than this days are deleted by cleanup from database and S3
+  cleanupMaxAgeDays: 7
 
 # Secret with DATABASE_URL and the S3 credentials, created outside the chart
 existingSecret: ase-web-secret
